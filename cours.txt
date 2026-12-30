@@ -1,0 +1,424 @@
+@part Comprendre | Ce qu'est un signal, et comment il entre dans un ordinateur.
+# signal | Le signal | C'est quoi, un signal ?
+lead: Un signal, c'est une grandeur qui change et qui porte une information. La tension d'un micro, l'angle d'un robot, la température d'une pièce. Le bruit, c'est tout ce qui change sans rien t'apprendre.
+but: Décrire un signal par son amplitude, sa fréquence, sa phase et sa puissance.
+prep: Rien.
+## Trois nombres pour un sinus
+Le sinus est la brique de base, car tout système linéaire le laisse passer sans le déformer : seules sa taille et son avance changent.
+= x(t) = A\sin(2\pi f t + \varphi)
+- $A$, l'**amplitude** : jusqu'où il monte.
+- $f$, la **fréquence** en hertz : combien de fois par seconde il recommence. La période est $T = 1/f$.
+- $\varphi$, la **phase** : où il en est à l'instant zéro.
+On rencontre aussi la pulsation $\omega = 2\pi f$, en radians par seconde. Le secteur à 50 Hz a une période de 20 ms et une pulsation de 314 rad/s.
+## Mesurer la force d'un signal
+L'amplitude ne suffit pas : un pic bref peut être haut et presque sans énergie. On utilise la **valeur efficace** (rms) :
+= x_{rms} = \sqrt{\frac1N\sum_{n} x_n^2}
+On élève au carré pour que le positif et le négatif ne s'annulent pas, on moyenne, puis on revient à l'unité de départ. Pour un sinus, $x_{rms} = A/\sqrt2$. La **puissance** est $x_{rms}^2$.
+## Le décibel
+Une oreille, un radar ou un capteur travaillent sur des rapports immenses. Le décibel les rend lisibles :
+= G_{dB} = 10\log_{10}\frac{P_2}{P_1} = 20\log_{10}\frac{A_2}{A_1}
+@table Rapport d'amplitudes | Décibels
+×2 | +6 dB
+×10 | +20 dB
+×100 | +40 dB
+÷1000 | −60 dB
+@end
+Le facteur 20 vient du carré : la puissance varie comme l'amplitude au carré, et le log transforme le carré en « fois deux ».
+## Le rapport signal sur bruit
+= SNR = 10\log_{10}\frac{P_{signal}}{P_{bruit}}
+À 0 dB, le bruit est aussi puissant que le signal. À 20 dB, il est cent fois moins puissant. Presque tout le cours consiste à augmenter ce nombre **sans abîmer l'information**.
+## Voir de deux façons
+@sim hero
+À gauche, le temps : tu vois quand. À droite, les fréquences : tu vois de quoi le signal est fait. Monte le bruit : la courbe devient illisible, les deux raies restent. C'est tout l'intérêt de changer de point de vue.
+? Un sinus a une valeur efficace de 230 V. Quelle est son amplitude ? | $230\times\sqrt2 = 325$ V. C'est la tension de crête du secteur.
+? Un filtre divise un parasite par 50. Combien de décibels ? | $20\log_{10}(1/50) = -34$ dB.
+# echantillonnage | Échantillonnage | Échantillonner sans se faire piéger
+lead: Un ordinateur ne garde que des photos du signal. Prises trop lentement, elles racontent une histoire fausse, et aucun calcul ne pourra la corriger.
+but: Choisir une fréquence d'échantillonnage et reconnaître un repliement.
+prep: La leçon Le signal.
+## La roue qui tourne à l'envers
+Dans un film, une roue de voiture semble parfois reculer. La caméra prend 24 images par seconde. Si la roue fait presque un tour entre deux images, l'œil croit voir un petit recul. Les images sont exactes, **l'interprétation** est fausse. C'est le **repliement**.
+@sim repliement
+Mets $f_e = 20$ et monte $f$ jusqu'à 18 : les points dessinent un sinus à 2 Hz, parfaitement propre.
+## Le théorème de Shannon
+Pour qu'un signal soit entièrement décrit par ses échantillons :
+= f_e > 2 f_{max}
+La limite $f_e/2$ s'appelle la **fréquence de Nyquist**. Il faut plus de deux points par période : l'un attrape la montée, l'autre la descente. Au-delà, une fréquence $f$ se montre à la fréquence repliée $|f - k f_e|$, avec l'entier $k$ qui ramène sous $f_e/2$.
+@code 01_echantillonnage.py
+Les trois premières lignes sont **identiques** : une fois échantillonnés, 1, 9 et 11 Hz sont indiscernables. Aucun logiciel ne peut les séparer après coup.
+## La seule solution : filtrer avant
+> **Filtre anti-repliement.** On supprime les fréquences au-dessus de $f_e/2$ avec un filtre **analogique**, placé avant le convertisseur. Après, il est trop tard.
+Un filtre réel ne coupe pas net. En pratique, on échantillonne donc à 5 ou 10 fois la fréquence utile, ce qui laisse au filtre la place de descendre.
+**Exemple.** Vibrations utiles jusqu'à 1 kHz, moteur bruyant à 9,7 kHz. À $f_e = 10$ kHz sans filtre, le bruit apparaît à $|9{,}7 - 10| = 0{,}3$ kHz, en plein dans la zone utile.
+## La régularité compte aussi
+Les calculs supposent des instants réguliers. Si ta boucle mesure à 10 ms, puis 14, puis 8, ce tremblement (**jitter**) se transforme en bruit, d'autant plus fort que le signal va vite. Déclenche la mesure par un minuteur matériel.
+? On veut enregistrer la voix, utile jusqu'à 3,4 kHz. Pourquoi le téléphone choisit-il 8 kHz et pas 6,8 ? | 6,8 kHz est la limite théorique, avec un filtre infiniment raide. 8 kHz laisse au filtre 1,2 kHz pour passer de 3,4 à 4,6 kHz, d'où il se replierait vers 3,4 kHz et au-dessus, hors de la bande utile.
+? Une vibration à 130 Hz est mesurée à 100 Hz. Où la vois-tu ? | $|130 - 100| = 30$ Hz.
+# quantification | Quantification | Le convertisseur et ses marches d'escalier
+lead: Après avoir découpé le temps, on découpe l'amplitude. Chaque mesure est arrondie à la marche la plus proche, et cet arrondi est un bruit.
+but: Prévoir la précision d'un convertisseur et en tirer le meilleur.
+prep: Les décibels.
+## La taille d'une marche
+Un convertisseur de $N$ bits range la tension dans $2^N$ cases :
+= q = \frac{V_{max}-V_{min}}{2^N}
+Pour 10 bits sur 5 V : $q = 4{,}9$ mV. Pour 12 bits sur 3,3 V : 0,8 mV. Deux tensions dans la même case donnent le même nombre.
+@sim quantif
+## Le bruit de quantification
+L'erreur est comprise entre $-q/2$ et $+q/2$, et prend toutes ces valeurs avec la même chance. Sa puissance vaut $q^2/12$. En la comparant à un sinus qui remplit l'échelle :
+= SNR \approx 6{,}02\,N + 1{,}76\ \text{dB}
+**Chaque bit rapporte 6 dB**, parce qu'il divise la marche par deux.
+@code 02_quantification.py
+La règle tient dès que les marches sont assez nombreuses.
+## Le piège de l'échelle
+La formule suppose un signal qui **remplit** l'échelle. Un capteur qui varie de 50 mV sur un convertisseur de 5 V n'utilise que 1 % des cases : il perd 40 dB, soit presque 7 bits. Amplifier **avant** de convertir vaut mieux que d'acheter plus de bits.
+## Gagner des bits gratuitement
+Si le signal contient un peu de bruit (au moins une marche environ), moyenner 4 mesures gagne 1 bit, 16 mesures 2 bits. C'est le **suréchantillonnage**. Sans aucun bruit, toutes les mesures tombent dans la même case, et la moyenne n'apprend rien.
+? Un capteur donne 0 à 1 V, le convertisseur 10 bits accepte 0 à 5 V. Combien de cases utilisées, et comment corriger ? | $1024/5 \approx 205$ cases, soit moins de 8 bits. On amplifie par 5, ou on abaisse la tension de référence à 1,1 V si la carte le permet.
+? Pourquoi un CD utilise-t-il 16 bits ? | $6{,}02\times16+1{,}76 = 98$ dB entre le son le plus fort et le bruit de fond, ce qui couvre une écoute ordinaire.
+@part Voir les fréquences | De Fourier au spectrogramme.
+# fourier | Fourier | L'idée de Fourier
+lead: Tout signal périodique est une somme de sinus. C'est surprenant, c'est vrai, et cela change la façon de regarder chaque courbe.
+but: Comprendre ce que calcule une transformée de Fourier.
+prep: La leçon Le signal.
+## Construire un carré avec des ronds
+@sim fourier
+Un signal carré, plein d'angles, se construit avec des sinus :
+= x(t) = \frac4\pi\left(\sin\omega t + \frac{\sin3\omega t}{3} + \frac{\sin5\omega t}{5} + \dots\right)
+Le premier terme donne le rythme, c'est le **fondamental**. Les suivants, les **harmoniques**, sculptent les angles. Plus un signal change brusquement, plus il lui faut de hautes fréquences. Retiens cette phrase : elle explique pourquoi un choc « contient toutes les fréquences ».
+Près des sauts, un dépassement d'environ 9 % du saut subsiste, même avec mille termes. C'est le **phénomène de Gibbs**.
+## Comment trouver la dose de chaque fréquence ?
+Pour savoir s'il y a du 50 Hz dans un signal, on le multiplie par un sinus à 50 Hz et on fait la moyenne.
+- Si le signal contient du 50 Hz, les deux montent et descendent ensemble : le produit est surtout positif, la moyenne est grande.
+- Sinon, le produit est tantôt positif, tantôt négatif : la moyenne s'annule.
+C'est un **test de ressemblance**. On le fait avec un cosinus et un sinus, pour ne pas dépendre de la phase. L'exponentielle complexe regroupe les deux :
+= X(f) = \int x(t)\,e^{-j2\pi ft}\,dt,\qquad e^{-j\theta} = \cos\theta - j\sin\theta
+$|X(f)|$ dit **combien** il y a de cette fréquence, $\arg X(f)$ dit **avec quel décalage**.
+## Ce qu'il faut savoir par cœur
+@table Dans le temps | En fréquence
+Sinus | Une raie
+Constante | Une raie à 0 Hz
+Choc très bref | Toutes les fréquences à égalité
+Porte de durée $T$ | Sinus cardinal, premier zéro à $1/T$
+Retard | Même module, phase qui tourne
+Multiplication | Convolution
+Convolution | **Multiplication**
+Signal deux fois plus court | Spectre deux fois plus large
+@end
+La dernière ligne est une loi profonde : **on ne peut pas être précis à la fois en temps et en fréquence**. Pour distinguer 50 et 51 Hz, il faut écouter une seconde.
+? Un signal triangulaire a-t-il plus ou moins d'harmoniques qu'un carré ? | Moins : ses harmoniques décroissent en $1/n^2$ au lieu de $1/n$. Il n'a pas de saut, seulement des coins.
+? Pourquoi la note d'une flûte et celle d'un violon, à la même hauteur, sonnent-elles différemment ? | Même fondamental, mais harmoniques dosées autrement. C'est le timbre.
+# fft | FFT | La FFT, et comment la lire sans erreur
+lead: La FFT tient en une ligne de code. La lire correctement demande trois précautions, et la plupart des erreurs viennent de là.
+but: Obtenir un spectre avec les bonnes fréquences et les bonnes amplitudes.
+prep: Fourier et Échantillonnage.
+## De Fourier à la TFD
+Avec $N$ échantillons, l'intégrale devient une somme :
+= X_k = \sum_{n=0}^{N-1} x_n\, e^{-j2\pi kn/N},\qquad f_k = k\,\frac{f_e}{N}
+Calculée telle quelle, elle demande $N^2$ opérations. La **FFT** donne exactement le même résultat en $N\log_2N$ environ, en découpant sans cesse le problème en deux. Pour un million de points, c'est 50 000 fois moins.
+## Les trois précautions
+**1. L'axe des fréquences.** La case $k$ vaut $kf_e/N$ hertz. L'écart entre deux cases est la **résolution** :
+= \Delta f = \frac{f_e}{N} = \frac{1}{\text{durée}}
+Échantillonner plus vite n'améliore pas la résolution, **enregistrer plus longtemps**, si.
+**2. La moitié utile.** Pour un signal réel, la seconde moitié est le miroir de la première. On garde 0 à $f_e/2$.
+**3. L'amplitude.** On divise par $N$, puis on multiplie par 2, sauf à 0 Hz et à $f_e/2$, pour récupérer l'énergie du miroir.
+@code 03_fft.py
+- `rfft` calcule directement la moitié utile, `rfftfreq` son axe en hertz.
+- On retrouve 50 Hz à 2,0 et 120 Hz à 0,7, dans un bruit plus fort que la seconde composante. La composante continue de 0,5 est lue à 0,45, à cause du bruit.
+- Les lignes suivantes, vers 0,17, sont le **plancher de bruit** : aucune fréquence n'y dépasse.
+## Quelques réflexes
+- Retire la moyenne avant la FFT, sinon la raie à 0 Hz écrase l'affichage.
+- Affiche en décibels pour voir les petites raies à côté des grandes.
+- Ajouter des zéros à la fin (**zero padding**) dessine une courbe plus lisse, mais n'ajoute **aucune** information.
+? $f_e = 1000$ Hz et $N = 250$. Peut-on séparer 50 et 52 Hz ? | $\Delta f = 4$ Hz : non. Il faut au moins 0,5 s de signal, et plutôt 1 s.
+? La FFT montre un pic à la case 37 avec $f_e = 2000$ et $N = 1024$. Fréquence ? | $37\times2000/1024 = 72{,}3$ Hz, à 1 Hz près.
+# fenetres | Fenêtres | La fuite spectrale et les fenêtres
+lead: Un sinus pur devrait donner une raie. Souvent, il donne une montagne avec des pentes. Le coupable, c'est la façon dont tu as coupé ton enregistrement.
+but: Choisir une fenêtre selon ce que tu cherches.
+prep: La leçon FFT.
+## D'où vient la fuite
+La FFT fait comme si ton morceau se répétait à l'infini. Si la fin ne se raccorde pas au début, elle voit un **saut** à chaque répétition. Et un saut contient toutes les fréquences.
+@sim fenetre
+À 20 Hz pile, le raccord est parfait : une raie nette. À 20,5 Hz, le pire cas : la raie bave partout. Choisis Hann : les pentes s'effondrent.
+## Le remède
+On multiplie le signal par une **fenêtre** qui descend doucement à zéro aux deux bouts. Le saut disparaît. En échange, la raie s'élargit.
+@table Fenêtre | Largeur de la raie | Lobes parasites | Pour
+Rectangulaire | 1 | −13 dB | Un signal qui tombe juste, un choc bref
+Hann | 2 | −31 dB, puis chute vite | Le choix par défaut
+Blackman | 3 | −58 dB | Une petite raie loin d'une grande
+Flat top | Environ 4 | Très bas | Mesurer une amplitude exacte
+@end
+@code 04_fenetres.py
+La petite raie est cent fois plus faible. Sans fenêtre, elle dépasse la fuite de sa voisine d'à peine un décibel : invisible. Avec Hann, elle domine de 50 dB. Et sa valeur est juste, −40 dB, parce qu'on a divisé par la **somme** de la fenêtre.
+Le pic principal, lui, n'atteint pas 0 dB : 100,5 Hz tombe entre deux cases. Hann réduit cette erreur de 3,9 à 1,4 dB.
+? Tu surveilles deux raies à 100 et 101,5 Hz, de même taille, avec 1 s de signal. Quelle fenêtre ? | Rectangulaire si tu ne peux pas enregistrer plus : elle a la raie la plus fine. Mieux : enregistrer 4 s et prendre Hann.
+? Pourquoi ne met-on pas de fenêtre sur la réponse à un coup de marteau ? | Le signal commence et finit déjà à zéro. Une fenêtre de Hann effacerait justement le début, où se trouve le choc.
+# spectrogramme | Temps-fréquence | Le spectrogramme
+lead: La FFT dit quelles notes ont été jouées, mais pas dans quel ordre. Le spectrogramme est une partition.
+but: Régler un spectrogramme et comprendre son compromis.
+prep: FFT et Fenêtres.
+## Découper, puis transformer
+On coupe le signal en morceaux courts qui se recouvrent, on applique une fenêtre et une FFT à chacun, puis on empile les spectres côte à côte. Le temps est en abscisse, la fréquence en ordonnée, la force en couleur.
+## Un compromis incontournable
+- Morceaux **courts** : on sait quand, mal quelle fréquence.
+- Morceaux **longs** : on sait quelle fréquence, mal quand.
+= \Delta t \cdot \Delta f \approx 1
+@code 10_spectrogramme.py
+Le moteur accélère de 100 Hz par seconde. Avec 64 ms, la case fait 15,6 Hz : trop grossier. Avec 2 s, elle est très fine, mais le moteur a pris 200 Hz **pendant** la mesure : la raie s'étale. 256 ms est le bon équilibre ici.
+> **Règle.** Choisis une durée pendant laquelle ton signal ne change presque pas, et qui contient au moins 5 à 10 périodes de la plus basse fréquence utile.
+Pour une parole, on prend 20 à 30 ms. Pour une vibration de machine stable, plusieurs secondes.
+? Tu veux dater un claquement à 5 ms près dans un son. Quelle résolution en fréquence auras-tu ? | Environ $1/0{,}005 = 200$ Hz. Grossière, mais pour un claquement, peu importe.
+@part Filtrer | Garder l'utile, jeter le reste.
+# convolution | Convolution | La convolution, une moyenne avec des poids
+lead: Moyenne glissante, écho, flou d'une image, filtre audio : une seule opération. Quand tu l'as comprise, les filtres deviennent simples.
+but: Calculer une convolution à la main et relier filtre et réponse impulsionnelle.
+prep: Savoir additionner et multiplier.
+## Une moyenne qui avance
+= y_n = \sum_{k} h_k\, x_{n-k}
+« La sortie est la somme des dernières entrées, chacune avec un poids. » Les poids $h_k$ sont **le filtre**. Avec $h = [1/3, 1/3, 1/3]$, c'est la moyenne des trois dernières mesures.
+@code 05_convolution.py
+Regarde l'entrée isolée 6 : elle devient 2, 2, 2. Le pic est rabaissé et étalé.
+## La réponse impulsionnelle
+Si l'entrée est un seul 1 entouré de zéros, la sortie est exactement $h$. C'est la **réponse impulsionnelle** : la signature du système. Un claquement de mains dans une église te donne la sienne.
+Pourquoi cela suffit-il à tout prévoir ? N'importe quel signal est une suite d'impulsions décalées. Comme le système est linéaire, chacune produit sa copie de $h$, et on additionne les copies.
+## Et en fréquence ?
+Convoluer dans le temps revient à **multiplier** les spectres : $Y = H\cdot X$. Un filtre est donc un égaliseur : pour chaque fréquence, un gain et une phase. Pour la moyenne de $M$ points :
+= |H(f)| = \left|\frac{\sin(\pi f M/f_e)}{M\sin(\pi f/f_e)}\right|
+Elle annule complètement les fréquences $f_e/M$, $2f_e/M$, etc.
+@sim moyenne
+**Application.** Pour effacer le 50 Hz du secteur, moyenne sur exactement 20 ms. À $f_e = 1000$ Hz, $M = 20$.
+> **Le prix.** Une moyenne de $M$ points retarde le signal de $(M-1)/2$ échantillons. Sur un robot, ce retard peut rendre une boucle instable.
+? $x = [1, 2, 3]$, $h = [1, -1]$. Calcule $y$. | $y_0 = 1$, $y_1 = 2-1 = 1$, $y_2 = 3-2 = 1$, $y_3 = -3$. Ce filtre est une dérivée : il mesure les différences.
+? Que fait la moyenne sur 20 ms à du 60 Hz ? | Il ne tombe pas sur un zéro : $f M/f_e = 1{,}2$, et il en reste environ 16 %. En pays à 60 Hz, on moyenne sur 16,7 ms.
+# fir | Filtres FIR | Les filtres à réponse finie
+lead: On veut garder ce qui est sous 50 Hz et jeter le reste. On va fabriquer les poids exacts qui font cela.
+but: Calculer un passe-bas et choisir sa longueur.
+prep: Convolution et Fenêtres.
+## La recette de la fenêtre
+**1.** Le filtre idéal vaut 1 jusqu'à $f_c$, 0 après. C'est une porte en fréquence.
+**2.** Sa réponse impulsionnelle est donc un sinus cardinal, infini :
+= h_n = \frac{2f_c}{f_e}\,\text{sinc}\!\left(\frac{2f_c}{f_e}\,n\right)
+**3.** Infini, donc impossible. On le coupe à $M$ points. La coupure crée une fuite, comme en FFT.
+**4.** On adoucit avec une fenêtre.
+@code 06_filtre_fir.py
+Le gain à la coupure vaut −6 dB, la moitié en amplitude : c'est propre à cette méthode. À 70 Hz, il ne reste presque rien.
+## Combien de poids ?
+La **zone de transition**, entre ce qui passe et ce qui est coupé, dépend de $M$. Avec Hamming :
+= M \approx \frac{3{,}3\,f_e}{\Delta f}
+Pour passer de 50 à 83 Hz à $f_e = 1000$ : $M = 100$. **Plus on veut couper net, plus il faut de points, donc de calcul et de retard.**
+## Passe-haut, passe-bande, coupe-bande
+- **Passe-haut** : l'identité (un 1 au milieu) moins un passe-bas.
+- **Passe-bande** : un passe-bas à $f_2$ moins un passe-bas à $f_1$.
+- **Coupe-bande** : l'identité moins un passe-bande.
+## Forces et faiblesses
+- Toujours **stable** : une somme finie ne peut pas exploser.
+- **Phase linéaire** si les poids sont symétriques : toutes les fréquences ont le même retard, la forme du signal est respectée.
+- Mais il est long : ici 101 multiplications par échantillon et 50 ms de retard.
+? Transition de 5 Hz à $f_e = 1000$. Longueur ? | $3{,}3\times1000/5 = 660$ points, soit 330 ms de retard. On abaisserait d'abord $f_e$.
+? Comment réduire $f_e$ d'un facteur 4 sans repliement ? | On filtre d'abord sous $f_e/8$, puis on garde un point sur quatre. C'est la **décimation**.
+# iir | Filtres IIR | Les filtres récursifs
+lead: Un filtre peut se servir de ses propres sorties passées. Il fait alors en cinq multiplications ce qu'un FIR fait en cent. Il peut aussi exploser.
+but: Choisir un ordre, comprendre les pôles, utiliser un filtre tout prêt.
+prep: Convolution et FIR.
+## Le plus petit du monde
+= y_n = y_{n-1} + \alpha\,(x_n - y_{n-1})
+« Je garde mon ancienne idée, et je la corrige un peu vers la nouvelle mesure. » C'est le passe-bas du premier ordre, le filtre le plus utilisé sur microcontrôleur. Avec $\alpha$ petit, il lisse beaucoup et réagit lentement.
+= \tau = \frac{1}{2\pi f_c},\qquad \alpha = \frac{T_e}{\tau + T_e}
+Pour $f_c = 5$ Hz et $T_e = 1$ ms : $\tau = 31{,}8$ ms, $\alpha = 0{,}030$.
+## La forme générale
+= y_n = \sum_k b_k x_{n-k} - \sum_{k\ge1} a_k y_{n-k} \quad\Leftrightarrow\quad H(z) = \frac{b_0+b_1z^{-1}+\dots}{1+a_1z^{-1}+\dots}
+$z^{-1}$ veut dire « l'échantillon d'avant ». Les **pôles**, racines du dénominateur, décident de tout :
+> Un filtre récursif est stable si tous ses pôles sont **à l'intérieur du cercle unité**. Un pôle proche du cercle donne un filtre sélectif, mais qui résonne longtemps.
+Un pôle à la distance $r = 0{,}99$ du centre garde 37 % de sa réponse après 100 échantillons.
+## Les familles
+@table Famille | Caractère
+Butterworth | Le plus plat dans la bande utile. Le choix par défaut.
+Chebyshev | Coupe plus vite, mais ondule
+Elliptique | Coupe le plus vite, ondule partout
+Bessel | Respecte le mieux la forme du signal
+@end
+Chaque ordre ajoute environ −6 dB par octave (−20 dB par décade) de pente.
+@sim filtre
+@code 07_filtre_iir.py
+- `output="sos"` découpe le filtre en sections d'ordre 2. **Fais-le toujours** : à ordre élevé, la forme directe perd sa précision et peut devenir instable.
+- `sosfiltfilt` filtre à l'endroit puis à l'envers : plus aucun retard, mais il lui faut **tout** le signal. Impossible en temps réel.
+- L'erreur en temps réel (0,27) est presque le double : elle vient surtout du retard, pas du bruit.
+## En C, sur un microcontrôleur
+@code biquad.c
+Cinq multiplications et deux mémoires. À la 15e valeur, la sortie vaut 1,044 : un Butterworth d'ordre 2 dépasse un peu. SciPy donne les mêmes valeurs, à un dix-millième près.
+? FIR ou IIR pour lisser le gyromètre d'un drone ? | IIR : le retard est l'ennemi d'un drone. Un ordre 1 ou 2, coupé le plus haut possible.
+? $y_n = 1{,}1\,y_{n-1} + x_n$ : que se passe-t-il ? | Le pôle est à 1,1, hors du cercle. La sortie grandit de 10 % à chaque pas, même sans entrée.
+# bruit | Bruit | Vivre avec le bruit
+lead: Il y a plusieurs sortes de bruit, et chacune a son remède. Moyenner est souvent bon, parfois inutile, parfois nuisible.
+but: Reconnaître un bruit et choisir le bon traitement.
+prep: Convolution.
+## Le diagnostic d'abord
+@table Bruit | À quoi il ressemble | Remède
+Blanc | Toutes les fréquences, sans mémoire | Moyenne, passe-bas
+Biais | Une erreur constante | **Calibrer**. Moyenner ne sert à rien.
+Dérive | Une erreur qui glisse lentement | Passe-haut, ou un second capteur
+Secteur | Une raie à 50 Hz et ses multiples | Coupe-bande, moyenne sur 20 ms, blindage
+Pics | De rares valeurs folles | **Médiane**
+@end
+## La loi en racine de N
+En moyennant $N$ mesures indépendantes, l'écart type est divisé par $\sqrt N$ :
+= \sigma_{moyenne} = \frac{\sigma}{\sqrt N}
+Pour diviser le bruit par 2, il faut 4 mesures. Par 10, cent mesures. Le début est facile, la suite coûte cher.
+@code 08_bruit.py
+Regarde la dernière colonne : avec un biais de 0,1, on n'est jamais meilleur que 0,1, même avec 256 mesures. **La moyenne rend précis, pas juste.**
+Et sur les pics, une médiane de 5 points ramène l'erreur de 7 à 0,09. La moyenne partage la valeur folle entre ses voisins ; la médiane, qui prend la valeur du milieu, l'ignore.
+## Quand filtrer ne peut rien
+Si le bruit occupe la **même bande** que le signal, un filtre enlève les deux. Restent trois idées : répéter l'expérience et moyenner, connaître la forme cherchée (leçon Corrélation), ou ajouter un capteur qui se trompe autrement (projet 2).
+? Un capteur ultrason donne 1,20 ; 1,21 ; 4,00 ; 1,19 ; 1,20. Moyenne ou médiane ? | Médiane : 1,20. La moyenne donne 1,76, une distance où il n'y a rien.
+? Ton bruit rms est 8 mV, il te faut 1 mV. Combien de mesures ? | $(8/1)^2 = 64$, si elles sont indépendantes et sans biais.
+# correlation | Corrélation | Chercher une forme connue
+lead: Dans une foule bruyante, tu entends quand même ton prénom. Ton cerveau sait ce qu'il cherche. La corrélation fait la même chose avec des nombres.
+but: Mesurer un retard, même dans un fort bruit.
+prep: Convolution et Bruit.
+## Faire glisser et comparer
+= R_{xy}[m] = \sum_n x_{n+m}\, y_n
+On fait glisser le motif $y$ le long du signal $x$. À chaque position, on multiplie et on additionne. Quand les deux coïncident, tous les produits sont positifs : un **pic** apparaît. Ailleurs, ils s'annulent.
+@sim corr
+Monte le bruit : l'écho devient invisible à l'œil, le pic reste longtemps au bon endroit.
+C'est une convolution avec le motif retourné. On l'appelle **filtre adapté** : c'est, contre un bruit blanc, le meilleur détecteur linéaire possible.
+## Application : la distance par écho
+@code 09_correlation.py
+- L'écho est **onze décibels sous le bruit**.
+- Le motif est un **chirp**, un son qui monte de 35 à 45 kHz. Une note fixe donnerait une dizaine de pics presque égaux ; une note qui varie ne coïncide vraiment qu'à une seule position.
+- L'erreur est de 4 mm : le bruit a fait choisir une oscillation voisine du vrai sommet.
+Le radar, le sonar, le GPS et le Wi-Fi fonctionnent ainsi.
+## L'autocorrélation
+Comparer un signal à lui-même révèle sa **période** : le pic revient à chaque répétition. C'est un bon moyen de mesurer un rythme sans FFT.
+? Deux micros distants de 20 cm entendent un claquement avec 0,3 ms d'écart. D'où vient-il ? | Différence de chemin : $343\times0{,}0003 = 0{,}103$ m. $\sin\theta = 0{,}103/0{,}2$, donc $\theta \approx 31°$ de l'axe perpendiculaire.
+? Pourquoi un motif long est-il meilleur qu'un motif court et fort ? | Le pic grandit avec l'**énergie** totale du motif. Un motif long en transporte beaucoup sans exiger une puissance de crête énorme.
+@part Projets | Trois systèmes complets.
+# projet1 | Roulement | Projet 1 : écouter un roulement malade
+lead: Un roulement s'use sans prévenir, puis casse et arrête l'usine. Longtemps avant, il fait de minuscules chocs réguliers. Tu vas les trouver là où une FFT simple ne voit rien.
+but: Construire un diagnostic par analyse d'enveloppe.
+prep: FFT, Fenêtres, IIR.
+## 1. Ce qu'on cherche
+Une écaille sur la bague extérieure reçoit un choc à chaque passage de bille. Avec $n$ billes, une rotation $f_r$ et un rapport $d/D$ entre diamètre de bille et diamètre moyen :
+= f_{ext} = \frac n2 f_r\left(1-\frac dD\cos\alpha\right) \qquad f_{int} = \frac n2 f_r\left(1+\frac dD\cos\alpha\right)
+Avec 9 billes, 25 tours par seconde et $d/D = 0{,}2$ : **90 Hz** pour l'extérieure, 135 Hz pour l'intérieure. Chaque défaut a son adresse.
+## 2. Pourquoi la FFT simple échoue
+Un choc ne pousse pas doucement à 90 Hz. Il **frappe**, et la carcasse sonne à sa propre fréquence, ici 4 kHz, puis s'éteint en moins d'une milliseconde. L'information « 90 fois par seconde » est cachée dans le **rythme** des coups, pas dans une raie à 90 Hz.
+## 3. La méthode
+@flow Passe-bande::3 à 5 kHz, on garde la sonnerie | Enveloppe::on suit la hauteur des coups | FFT::on lit leur rythme | Comparaison::raie à 90 ou 135 Hz ?
+L'**enveloppe** se calcule avec la transformée de Hilbert : elle fabrique une copie du signal décalée d'un quart de période. Le module des deux donne la hauteur instantanée, sans l'oscillation, comme $\sqrt{\cos^2+\sin^2} = 1$.
+@code projet1_roulement.py
+## 4. Lire le résultat
+- La valeur efficace passe de 0,82 à 0,83 : une surveillance du niveau global **ne voit rien**.
+- Spectre direct à 90 Hz : ×2,4, noyé dans les fluctuations du bruit.
+- Spectre d'enveloppe : **×26,6** à 90 Hz, rien à 135 Hz. C'est la bague extérieure.
+Ces vibrations sont **simulées**, pour connaître la bonne réponse. Sur une vraie machine, il faut trouver la bande de résonance (un spectrogramme ou le kurtosis la montrent) et un accéléromètre échantillonné à 20 kHz ou plus. Un MPU6050 est trop lent.
+## 5. Travaux
+- Baisse la force des chocs. À partir de quand le défaut disparaît-il ?
+- Fais varier la vitesse de 5 % pendant la mesure. Pourquoi la raie s'étale-t-elle ?
+- Ajoute un défaut intérieur et propose une règle de décision automatique.
+# projet2 | Inclinaison | Projet 2 : mesurer l'angle d'un robot
+lead: Le gyromètre est précis, mais il dérive. L'accéléromètre ne dérive pas, mais il tremble. Chacun est bon là où l'autre est mauvais.
+but: Fusionner deux capteurs avec un filtre d'une ligne.
+prep: IIR et Bruit.
+## 1. Deux capteurs, deux défauts
+- **Gyromètre** : il mesure une vitesse, qu'on intègre pour avoir l'angle. Un biais de 1,5 °/s, intégré pendant une minute, donne 90° d'erreur. C'est un défaut de **basse fréquence**.
+- **Accéléromètre** : il sent la gravité, donc la verticale. Mais il sent aussi chaque secousse du moteur. C'est un défaut de **haute fréquence**.
+## 2. L'idée
+Prendre les basses fréquences de l'un et les hautes de l'autre, avec deux filtres dont la somme fait 1 :
+= \theta_k = a\,(\theta_{k-1} + \omega_k T_e) + (1-a)\,\theta^{acc}_k,\qquad a = \frac{\tau}{\tau+T_e}
+« Je crois le gyromètre sur le moment, et je me laisse ramener doucement vers l'accéléromètre. » $\tau$ est la durée au-delà de laquelle on cesse de croire le gyromètre.
+@sim compl
+@code projet2_inclinaison.py
+## 3. Lire le résultat
+- Seuls, les capteurs se trompent de 53° et 3,5°. Ensemble, de 0,4°.
+- $\tau$ trop court : les secousses passent. Trop long : le biais fait dériver. Il y a un **optimum**.
+- Le biais laisse une erreur d'environ $\tau\times$ biais : pour $\tau = 2$ s, $3°$. Si on le mesure pendant 2 s au repos et qu'on le retire, l'erreur tombe à 0,17° et on peut monter $\tau$.
+> **Limite.** Un accéléromètre ne voit pas la rotation autour de la verticale (le lacet). Il faut un magnétomètre, une caméra ou un LiDAR.
+Le filtre de Kalman fait la même chose en calculant le bon $a$ à chaque instant, et en estimant le biais.
+## 4. Sur un vrai robot
+Avec un MPU6050 : $\theta^{acc} = \text{atan2}(a_x, a_z)$, gyromètre en °/s, boucle régulière à 100 Hz. Laisse le robot immobile deux secondes au démarrage pour le biais.
+## 5. Travaux
+- Ajoute une accélération de 2 m/s² pendant 1 s. Quelle erreur d'angle apparaît ? Comment la détecter ? (Indice : la norme de l'accélération.)
+- Fais varier le biais lentement avec la température simulée.
+# projet3 | Tonalités | Projet 3 : piloter un robot avec un téléphone
+lead: Chaque touche d'un téléphone émet deux notes. Un robot avec un simple micro peut les reconnaître, sans Wi-Fi ni Bluetooth, et sans FFT.
+but: Détecter quelques fréquences avec un calcul minuscule, et refuser le doute.
+prep: Fourier et Bruit.
+## 1. Le code
+@table Ligne et colonne | 1209 Hz | 1336 Hz | 1477 Hz
+697 Hz | 1 | 2 | 3
+770 Hz | 4 | 5 | 6
+852 Hz | 7 | 8 | 9
+941 Hz | * | 0 | #
+@end
+Sept fréquences à surveiller. Une FFT en calculerait plus de cent, pour rien.
+## 2. L'algorithme de Goertzel
+Il calcule **une seule** case de Fourier, avec une petite récurrence :
+= s_n = x_n + 2\cos\!\left(\frac{2\pi f}{f_e}\right)s_{n-1} - s_{n-2}
+C'est un filtre récursif dont le pôle est **sur** le cercle unité : il résonne sans fin à la fréquence $f$, et seulement à elle. À la fin du bloc, son énergie donne la réponse. Une multiplication par échantillon, deux mémoires : parfait pour un Arduino.
+## 3. Décider, et savoir se taire
+Prendre la plus forte des quatre et des trois ne suffit pas : dans du bruit, il y a **toujours** une plus forte. On exige donc deux conditions :
+- la gagnante dépasse sa seconde d'un facteur 4 en puissance (6 dB) ;
+- les deux notes portent plus de la moitié de l'énergie totale.
+@code projet3_tonalites.py
+## 4. Lire le résultat
+Jusqu'à 3 dB, tout est reconnu. À 0 dB, 60 %. Mais regarde l'autre colonne : **aucune erreur, aucune fausse alarme**. Quand il doute, le détecteur se tait. Pour un robot, ignorer un ordre vaut bien mieux qu'en inventer un.
+Un détecteur se juge toujours sur ces **deux** nombres : les oublis et les fausses alarmes. Baisser les seuils réduit les premiers et augmente les secondes.
+> **Sécurité.** Une commande sonore peut se perdre. Fais arrêter le robot si aucun ordre n'est reçu depuis une seconde.
+## 5. Travaux
+- Exige deux blocs identiques de suite. Que deviennent les oublis et le délai ?
+- Baisse le seuil de 0,5 à 0,3 et refais les mesures.
+- Porte `goertzel` en C, avec un micro MAX9814 et un échantillonnage régulier à 8 kHz.
+@part Réviser | Pour l'examen et pour plus tard.
+# examen | Examen corrigé | Un sujet d'examen, corrigé
+lead: Une chaîne de mesure complète, du capteur au résultat. Cherche avant d'ouvrir.
+but: Enchaîner les méthodes du cours.
+prep: Toutes les leçons.
+## Le sujet
+Un accéléromètre surveille un moteur. Vibrations utiles : 10 à 400 Hz. Le capteur sort ±100 mV, le convertisseur est de 12 bits sur ±2,5 V. Un variateur ajoute un parasite à 3,9 kHz.
+? 1. On propose $f_e = 1$ kHz. Shannon est-il respecté pour la bande utile ? Que devient le parasite ? | Oui, $1000 \gt 800$. Mais le parasite se replie en $|3900 - 4\times1000| = 100$ Hz, en pleine bande utile. Il faut un filtre analogique avant le convertisseur.
+? 2. On passe à $f_e = 10$ kHz. Et maintenant ? | Le parasite reste à 3,9 kHz, sous 5 kHz : pas de repliement. On l'enlève avec un filtre numérique.
+? 3. Quel est le SNR de quantification réel ? | Le capteur utilise $100/2500 = 4\,\%$ de l'échelle, soit −28 dB. $6{,}02\times12+1{,}76-28 = 46$ dB.
+? 4. Quel gain d'amplification choisir ? | $2500/100 = 25$ au maximum. On prend 20 pour garder une marge. On regagne 26 dB.
+? 5. On veut séparer deux raies distantes de 0,5 Hz, avec une fenêtre de Hann. Quelle durée ? | Hann double la largeur : il faut $2/T \le 0{,}5$, donc $T \ge 4$ s, soit 40 000 points à 10 kHz.
+? 6. Longueur d'un FIR (Hamming) qui passe 400 Hz et coupe à 1 kHz ? | $3{,}3\times10000/600 = 55$ points, retard 2,7 ms.
+? 7. On filtre avec $y_n = 0{,}9y_{n-1} + 0{,}1x_n$. Gain à 0 Hz ? Stabilité ? Constante de temps ? | Gain $0{,}1/(1-0{,}9) = 1$. Pôle 0,9 : stable. $0{,}9^n = 0{,}37$ pour $n \approx 9{,}5$, donc 0,95 ms à 10 kHz.
+? 8. Le bruit blanc restant a un écart type de 4 mg. On moyenne 25 spectres. Que gagne-t-on ? | Le niveau moyen du bruit ne baisse pas, mais ses **fluctuations** sont divisées par $\sqrt{25} = 5$ : une petite raie devient visible. Moyenner 25 enregistrements synchronisés, lui, baisserait le bruit par 5.
+# memo | Formulaire | Formulaire et glossaire
+lead: L'essentiel, sur une page.
+but: Retrouver une formule en dix secondes.
+prep: Rien.
+## Formules
+@table Sujet | Formule
+Valeur efficace d'un sinus | $A/\sqrt2$
+Décibels, amplitude | $20\log_{10}(A_2/A_1)$
+Shannon | $f_e \gt 2f_{max}$
+Fréquence repliée | $|f - kf_e|$
+SNR d'un convertisseur | $6{,}02N + 1{,}76$ dB
+Résolution d'une FFT | $f_e/N = 1/T$
+Case $k$ | $k f_e/N$
+Retard d'un FIR symétrique | $(M-1)/2$ échantillons
+Longueur d'un FIR, Hamming | $3{,}3f_e/\Delta f$
+Passe-bas d'ordre 1 | $\alpha = T_e/(\tau+T_e)$, $\tau = 1/(2\pi f_c)$
+Moyenne de $N$ mesures | $\sigma/\sqrt N$
+@end
+## Quel outil quand ?
+@table Tu veux | Prends
+Lisser en temps réel | Passe-bas d'ordre 1 ou Butterworth d'ordre 2
+Respecter la forme | FIR symétrique, ou `sosfiltfilt` en différé
+Enlever des pics | Médiane
+Enlever le 50 Hz | Moyenne sur 20 ms ou coupe-bande
+Trouver une fréquence | FFT avec Hann
+Surveiller une ou deux fréquences | Goertzel
+Suivre une fréquence qui change | Spectrogramme
+Trouver un motif connu | Corrélation
+@end
+## Glossaire
+@table Mot | Sens | En anglais
+Échantillonnage | Mesurer à intervalles réguliers | sampling
+Repliement | Haute fréquence vue comme basse | aliasing
+Bande passante | Fréquences qui passent | bandwidth
+Coupure | Fréquence où le gain perd 3 dB | cutoff
+Fuite | Étalement d'une raie | leakage
+Raie | Pic étroit du spectre | spectral line
+Filtre adapté | Corrélation avec le motif attendu | matched filter
+Enveloppe | Hauteur lente d'une oscillation | envelope
+@end
